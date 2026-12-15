@@ -4,13 +4,22 @@ Ask a business question in plain Greek or English and get the answer straight fr
 
 The agent writes the SQL, runs it **read-only** against PostgreSQL and shows you the result table together with the exact SQL it executed, so every number can be checked.
 
-![Demo: a question in plain language on the left, the result table and the SQL on the right](docs/demo.gif)
+![Demo: the agent lists low-stock products with the rule and the SQL it used, then refuses a request to delete all customers](docs/demo.gif)
 
 ## The problem
 
 During my ERP support internship I wrote the same SQL reports by hand again and again: top customers, low stock, overdue invoices, monthly revenue. Each request meant opening pgAdmin, finding the right joins and remembering the business rules.
 
 This agent does that work. You ask the question the way a manager would ask it. The agent finds the tables, writes the query, applies the business rules and returns the answer with the table and the SQL.
+
+## More than asking an AI about a table
+
+| Just asking an AI | This project |
+|-------------------|--------------|
+| Decides on its own what "low stock" means | The rule is written down: `stock_quantity < min_stock` |
+| May add up numbers itself and get them wrong | Totals are calculated by the database, not by the AI |
+| With full access, it could delete data | Connects with a database user that can only read |
+| You hope the answer is right | 10 test questions checked against known-correct SQL results |
 
 ## Example questions
 
@@ -193,7 +202,6 @@ ai-data-agent/
 I designed this project end to end and built it with Claude Code as my AI pair programmer.
 
 - **My decisions:** the architecture (agent → skill → MCP server → PostgreSQL), the read-only safety layers, the business rules (net vs. VAT, cancelled orders, ties) and the eval set.
-- **Code:** I built the code with Claude Code: I specified each part, reviewed every change and approved it before it was saved.
 - **Testing:** I checked every agent answer against known-correct SQL results and fixed the issues the evals found, for example a refusal that was not strict enough.
 - **Tools:** the skill was created with skill-creator from [anthropics/skills](https://github.com/anthropics/skills) (not included in this repo). To add it to the project (PowerShell):
 
