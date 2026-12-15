@@ -192,6 +192,7 @@ ai-data-agent/
 ├── mcp_server/
 │   └── server.py                     # MCP server erp-data (read-only)
 ├── docs/
+│   ├── el/                           # Greek copies of the agent and the skill (reading only)
 │   └── demo.gif                      # demo recording
 ├── requirements.txt
 └── README.md

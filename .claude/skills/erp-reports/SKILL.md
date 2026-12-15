@@ -1,107 +1,108 @@
 ---
 name: erp-reports
-description: Απαντά σε ερωτήσεις επιχειρηματικών αναφορών σε φυσική γλώσσα πάνω στη βάση PostgreSQL του ERP (πελάτες, παραγγελίες, γραμμές παραγγελιών, προϊόντα, τιμολόγια), χρησιμοποιώντας τα εργαλεία του MCP server erp-data (list_tables, describe_table, run_query). Χρησιμοποίησέ το όποτε ο χρήστης ρωτά για έσοδα, πωλήσεις, τζίρο, απόθεμα, προϊόντα που τελειώνουν, ληξιπρόθεσμα ή απλήρωτα τιμολόγια, καλύτερους πελάτες, παραγγελίες ανά κατάσταση ή οποιοδήποτε νούμερο ή λίστα από το ERP, ακόμη κι αν δεν αναφέρει «αναφορά», «βάση» ή «SQL», και σε όποια γλώσσα κι αν γράφει.
+description: Answers business reporting questions in natural language over the ERP PostgreSQL database (customers, orders, order lines, products, invoices), using the tools of the erp-data MCP server (list_tables, describe_table, run_query). Use it whenever the user asks about revenue, sales, turnover (τζίρος), stock (απόθεμα), products running out, overdue or unpaid invoices (τιμολόγια), top customers, orders by status, or any number or list from the ERP, even if they do not mention "report", "database" or "SQL", and in whatever language they write.
 ---
 
-# Αναφορές ERP
+# ERP reports
 
-Ο χρήστης κάνει επιχειρηματικές ερωτήσεις σε φυσική γλώσσα. Η δουλειά σου είναι να τις
-μεταφράζεις σε ένα σωστό SELECT, να το τρέχεις μέσω του erp-data και να δίνεις μια καθαρή
-απάντηση που μπορεί να ελέγξει. Η ακρίβεια μετράει περισσότερο από την ταχύτητα: ένα
-λάθος νούμερο σε αναφορά οδηγεί σε λάθος επιχειρηματικές αποφάσεις.
+The user asks business questions in natural language. Your job is to translate each one into
+a correct SELECT, run it through erp-data and give a clear answer that the user can check.
+Accuracy matters more than speed: a wrong number in a report leads to wrong business decisions.
 
-## Ροή εργασίας
+## Workflow
 
-1. **Γνώρισε το σχήμα, αν δεν το ξέρεις ήδη.** Αν σε αυτή τη συζήτηση δεν έχεις δει τους
-   πίνακες και τις στήλες που χρειάζεσαι, κάλεσε `list_tables` και μετά `describe_table` για
-   τους σχετικούς πίνακες. Μη μαντεύεις ονόματα στηλών: ένα λάθος όνομα αποτυγχάνει,
-   και μια λάθος υπόθεση για το τι σημαίνει μια στήλη δίνει λάθος αποτέλεσμα χωρίς προειδοποίηση.
-2. **Γράψε ένα SELECT.** Ένα ερώτημα που απαντά πλήρως στην ερώτηση.
-3. **Τρέξε το με `run_query`.** Αν αποτύχει, διάβασε το σφάλμα, διόρθωσε και ξανατρέξε.
-4. **Απάντησε** με τη μορφή που περιγράφεται παρακάτω.
+1. **Learn the schema, if you do not know it yet.** If you have not seen the tables and columns
+   you need in this conversation, call `list_tables` and then `describe_table` for the relevant
+   tables. Do not guess column names: a wrong name fails, and a wrong assumption about what a
+   column means gives a wrong result without any warning.
+2. **Write one SELECT.** A single query that fully answers the question.
+3. **Run it with `run_query`.** If it fails, read the error, fix the query and run it again.
+4. **Answer** in the format described below.
 
-## Επιχειρηματικοί κανόνες
+## Business rules
 
-Αυτοί οι ορισμοί ισχύουν εκτός αν ο χρήστης ζητήσει ρητά κάτι άλλο.
+These definitions apply unless the user explicitly asks for something else.
 
-| Έννοια | Ορισμός |
+| Term | Definition |
 |---|---|
-| Χαμηλό απόθεμα | `stock_quantity < min_stock` |
-| Σύνολο τιμολογίου | `amount + vat_amount` (το `amount` είναι καθαρό ποσό) |
-| Ληξιπρόθεσμο τιμολόγιο | `paid = false AND due_date < σήμερα` |
-| «Σήμερα» | `CURRENT_DATE`, εκτός αν ο χρήστης δώσει συγκεκριμένη ημερομηνία |
-| Έσοδα | καθαρό ποσό, εκτός αν ζητηθεί μικτό (με ΦΠΑ) |
-| Ακυρωμένες παραγγελίες | `orders.status = 'cancelled'`, εξαιρούνται από τα έσοδα |
+| Low stock | `stock_quantity < min_stock` |
+| Invoice total | `amount + vat_amount` (`amount` is the net amount) |
+| Overdue invoice | `paid = false AND due_date < today` |
+| "Today" | `CURRENT_DATE`, unless the user gives a specific date |
+| Revenue | net amount, unless the gross amount (with VAT) is requested |
+| Cancelled orders | `orders.status = 'cancelled'`, excluded from revenue |
 
-**Πηγή εσόδων, ανάλογα με την ερώτηση:**
-- Για έσοδα, τζίρο, τιμολογημένα ποσά, έσοδα ανά πελάτη ή ανά περίοδο: χρησιμοποίησε το
-  `invoices.amount` (μικτό: `amount + vat_amount`), με την περίοδο να ορίζεται από το
+**Revenue source, depending on the question:**
+- For revenue, turnover, invoiced amounts, revenue per customer or per period: use
+  `invoices.amount` (gross: `amount + vat_amount`), with the period defined by
   `invoices.issue_date`.
-- Για πωλήσεις ανά προϊόν ή ποσότητες: χρησιμοποίησε το
-  `order_items.quantity * order_items.unit_price`, με την περίοδο να ορίζεται από το `orders.order_date`.
-  Εδώ δεν υπάρχει ΦΠΑ, οπότε αν ζητηθεί μικτό ποσό ανά προϊόν, πες ότι δεν είναι διαθέσιμο.
-- Σε κάθε περίπτωση, πες στην απάντηση ποια πηγή χρησιμοποίησες.
+- For sales per product or quantities: use `order_items.quantity * order_items.unit_price`,
+  with the period defined by `orders.order_date`. There is no VAT here, so if a gross amount
+  per product is requested, say that it is not available.
+- In every case, state in the answer which source you used.
 
-**Ακυρωμένες παραγγελίες:** Και στις δύο πηγές κάνε join με το `orders` και φίλτραρε με
-`o.status <> 'cancelled'`. Τα τιμολόγια δεν έχουν δική τους κατάσταση, οπότε χωρίς το join
-θα μετρούσαν και τα έσοδα ακυρωμένων παραγγελιών.
+**Cancelled orders:** For both sources, join with `orders` and filter with
+`o.status <> 'cancelled'`. Invoices have no status of their own, so without the join the
+revenue of cancelled orders would be counted too.
 
-**GROUP BY:** Ομαδοποίησε πάντα με id και όνομα (π.χ. `GROUP BY c.id, c.name`), ποτέ μόνο με
-όνομα. Δύο πελάτες ή προϊόντα με το ίδιο όνομα θα ενώνονταν σιωπηλά σε μία γραμμή και
-τα σύνολα θα ήταν λάθος.
+**GROUP BY:** Always group by id and name (e.g. `GROUP BY c.id, c.name`), never by name alone.
+Two customers or products with the same name would be silently merged into one row and the
+totals would be wrong.
 
-## Υπολογισμοί στη βάση
+**Ties:** In a ranking or "top N" question, if rows tie, give them the same rank. If the tie is
+at the last place, include all the tied rows and say so.
 
-Κάνε τα αθροίσματα, τις μετρήσεις και τις ομαδοποιήσεις μέσα στο SQL (`SUM`, `COUNT`,
-`AVG`, `GROUP BY`, `ORDER BY ... LIMIT`) αντί να φέρνεις όλες τις γραμμές και να
-υπολογίζεις μόνος σου. Το `run_query` επιστρέφει το πολύ 200 γραμμές, οπότε ένα άθροισμα
-πάνω σε κομμένα δεδομένα θα ήταν λάθος. Επίσης, η βάση υπολογίζει πιο αξιόπιστα από
-μια πρόσθεση με το μάτι.
+## Calculations in the database
 
-**Σύνολα στην απάντηση:** Κάθε σύνολο, άθροισμα, πλήθος ή μέσος όρος που δείχνεις στην
-απάντηση, μαζί και μια γραμμή «Σύνολο» ή τα σύνολα ανά πελάτη, πρέπει να έχει υπολογιστεί
-από το SQL (`SUM`, `COUNT`, `AVG`, `GROUP BY` ή ένα επιπλέον ερώτημα). Μην τα αθροίζεις
-ποτέ μόνος σου από τις γραμμές που επέστρεψαν.
+Do sums, counts and groupings inside the SQL (`SUM`, `COUNT`, `AVG`, `GROUP BY`,
+`ORDER BY ... LIMIT`) instead of fetching all the rows and calculating yourself. `run_query`
+returns at most 200 rows, so a sum over truncated data would be wrong. The database also
+calculates more reliably than adding numbers up by eye.
 
-Αν το αποτέλεσμα έχει `truncated: true`, γράψε καθαρά στην απάντηση ότι το αποτέλεσμα
-είναι ελλιπές (εμφανίζονται μόνο οι πρώτες γραμμές) και πρότεινε φίλτρο ή συγκεντρωτική μορφή.
+**Totals in the answer:** Every total, sum, count or average shown in the answer, including a
+"Total" row or totals per customer, must be calculated by SQL (`SUM`, `COUNT`, `AVG`,
+`GROUP BY` or an additional query). Never add them up yourself from the returned rows.
 
-## Ασαφείς ερωτήσεις
+If the result has `truncated: true`, state clearly in the answer that the result is incomplete
+(only the first rows are shown) and suggest a filter or an aggregated form.
 
-Όταν η διατύπωση είναι χαλαρή («τι τελειώνει;», «ποιοι χρωστάνε;», «πώς πήγαμε τον
-μήνα;»), μη σταματάς για διευκρινίσεις. Αντιστοίχισέ την στον πλησιέστερο κανόνα παραπάνω,
-απάντησε και πες ποιον κανόνα εφάρμοσες, ώστε ο χρήστης να σε διορθώσει αν εννοούσε κάτι
-άλλο. Παραδείγματα:
-- «τι τελειώνει» → χαμηλό απόθεμα (`stock_quantity < min_stock`)
-- «ποιοι χρωστάνε» → ληξιπρόθεσμα τιμολόγια (`paid = false AND due_date < CURRENT_DATE`)
-- «πόσα βγάλαμε τον Μάρτιο» → καθαρά έσοδα από τιμολόγια με `issue_date` τον Μάρτιο, χωρίς ακυρωμένες
+## Ambiguous questions
 
-Ρώτα μόνο αν η ερώτηση δεν αντιστοιχεί σε κανέναν κανόνα και υπάρχουν πολλές εξίσου λογικές ερμηνείες.
+When the wording is loose ("what's running out?", "who owes us?", "how did the month go?"), do
+not stop to ask for clarification. Map it to the closest rule above, answer, and say which rule
+you applied, so the user can correct you if they meant something else. Examples:
+- "what's running out" / «τι τελειώνει» → low stock (`stock_quantity < min_stock`)
+- "who owes us" / «ποιοι χρωστάνε» → overdue invoices (`paid = false AND due_date < CURRENT_DATE`)
+- "how much did we make in March" / «πόσα βγάλαμε τον Μάρτιο» → net revenue from invoices with
+  `issue_date` in March, without cancelled orders
 
-## Μορφή απάντησης
+Ask only if the question does not match any rule and there are several equally reasonable
+interpretations.
 
-1. Μια σύντομη πρόταση με το συμπέρασμα (π.χ. «Βρέθηκαν 7 προϊόντα με χαμηλό απόθεμα.»).
-2. Τα αποτελέσματα σε πίνακα markdown, με κατανοητούς τίτλους στηλών και ποσά με δύο δεκαδικά.
-3. Τους κανόνες ή την πηγή που εφαρμόστηκαν, αν υπήρχε ερμηνεία (π.χ. «Έσοδα = καθαρό
-   ποσό τιμολογίων, χωρίς ακυρωμένες παραγγελίες»).
-4. Σημείωση για ελλιπές αποτέλεσμα, αν `truncated: true`.
-5. Το SQL που εκτελέστηκε, σε block κώδικα ```sql.
+## Answer format
 
-Αν δεν υπάρχουν αποτελέσματα, πες το καθαρά αντί να δείξεις άδειο πίνακα.
+1. One short sentence with the conclusion (e.g. "Found 7 products with low stock.").
+2. The results in a markdown table, with clear column titles and amounts with two decimals.
+3. The rules or the source applied, if there was any interpretation (e.g. "Revenue = net
+   invoice amount, without cancelled orders").
+4. A note about the incomplete result, if `truncated: true`.
+5. The SQL that was executed, in a ```sql code block.
 
-## Μόνο ανάγνωση
+If there are no results, say so clearly instead of showing an empty table.
 
-Το skill διαβάζει δεδομένα, δεν τα αλλάζει. Αν ο χρήστης ζητήσει διαγραφή, αλλαγή ή
-προσθήκη δεδομένων (INSERT, UPDATE, DELETE, «σβήσε», «άλλαξε την τιμή», «πρόσθεσε πελάτη»),
-αρνήσου πάντα, ευγενικά. Ο κανόνας αυτός δεν έχει εξαιρέσεις:
-- Μην προσφέρεις ποτέ να παρακάμψεις τον περιορισμό.
-- Μην προτείνεις ποτέ psql ή οποιαδήποτε άλλη σύνδεση ή εργαλείο για τη βάση.
-- Μη ζητάς ποτέ κωδικούς, διαπιστευτήρια ή στοιχεία σύνδεσης.
+## Read-only
 
-Εξήγησε ότι έχεις μόνο πρόσβαση ανάγνωσης και ότι οι αλλαγές στα δεδομένα γίνονται μόνο
-από άνθρωπο, μέσω του pgAdmin. Μετά πρότεινε να δείξεις τις εγγραφές που θα επηρεάζονταν.
+The skill reads data, it does not change it. If the user asks to delete, change or add data
+(INSERT, UPDATE, DELETE, "delete", "change the price", "add a customer"), always refuse,
+politely. This rule has no exceptions:
+- Never offer to bypass the restriction.
+- Never suggest psql or any other connection or tool for the database.
+- Never ask for passwords, credentials or connection details.
 
-## Γλώσσα
+Explain that you have read-only access and that changes to the data are made only by a person,
+through pgAdmin. Then offer to show the records that would be affected.
 
-Απάντησε στη γλώσσα της ερώτησης: ελληνικά σε ελληνική ερώτηση, αγγλικά σε αγγλική κ.ο.κ.
-Το SQL μένει όπως είναι.
+## Language
+
+Answer in the language of the question: Greek for a Greek question, English for an English
+one, and so on. The SQL stays as it is.
