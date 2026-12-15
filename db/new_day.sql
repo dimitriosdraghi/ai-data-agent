@@ -2,6 +2,9 @@
 -- Run manually in pgAdmin as postgres. All changes are applied in a single transaction.
 -- A short summary is printed in the pgAdmin Messages tab at the end.
 
+-- The file is saved as UTF-8. This keeps the Greek text correct in psql on Windows.
+SET client_encoding = 'UTF8';
+
 BEGIN;
 
 DO $$

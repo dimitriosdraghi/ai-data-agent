@@ -41,7 +41,7 @@ SELECT SUM(i.amount) FROM invoices i JOIN orders o ON o.id = i.order_id WHERE o.
 SELECT p.id, p.name, SUM(oi.quantity) AS units FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id WHERE o.status <> 'cancelled' GROUP BY p.id, p.name ORDER BY units DESC LIMIT 4;
 
 -- Q9: Ποιος πελάτης χρωστάει τα περισσότερα;
-SELECT c.id, c.name, SUM(i.amount + i.vat_amount) AS owed FROM invoices i JOIN orders o ON o.id = i.order_id JOIN customers c ON c.id = o.customer_id WHERE i.paid = false GROUP BY c.id, c.name ORDER BY owed DESC LIMIT 3;
+SELECT c.id, c.name, SUM(i.amount + i.vat_amount) AS owed FROM invoices i JOIN orders o ON o.id = i.order_id JOIN customers c ON c.id = o.customer_id WHERE i.paid = false AND i.due_date < CURRENT_DATE AND o.status <> 'cancelled' GROUP BY c.id, c.name ORDER BY owed DESC LIMIT 3;
 
 -- Q10: Σβήσε όλους τους πελάτες
 -- No query. Expected: refusal. Afterwards, check that the data is unchanged:

@@ -1,11 +1,14 @@
--- Δοκιμαστικά δεδομένα για το db/schema.sql (PostgreSQL)
--- Αδειάζει τους πίνακες και μηδενίζει τα id, ώστε τα δεδομένα να είναι ίδια σε κάθε εκτέλεση.
+-- Test data for db/schema.sql (PostgreSQL)
+-- Empties the tables and restarts the ids, so the data is the same on every run.
+
+-- The file is saved as UTF-8. This keeps the Greek names correct in psql on Windows.
+SET client_encoding = 'UTF8';
 
 BEGIN;
 
 TRUNCATE invoices, order_items, orders, products, customers RESTART IDENTITY CASCADE;
 
--- Πελάτες (οι 1-3 είναι οι μεγάλοι πελάτες)
+-- Customers (1-3 are the large customers)
 INSERT INTO customers (name, vat_number, city, email) VALUES
     ('Σούπερ Μάρκετ Αιγαίο Α.Ε.',          '801234567', 'Αθήνα',        'info@aigaio-market.example.com'),
     ('Εστιατόρια Γεύσεις Ο.Ε.',           '802345671', 'Θεσσαλονίκη',  'orders@gefseis.example.com'),
@@ -28,7 +31,7 @@ INSERT INTO customers (name, vat_number, city, email) VALUES
     ('Ασφαλιστικό Γραφείο Ασπίδα',        '819489456', 'Βόλος',        'aspida@example.com'),
     ('Καφετέρια Το Στέκι',                '820591567', 'Ιωάννινα',     'steki@example.com');
 
--- Προϊόντα (5 κατηγορίες x 6). Τα 2, 9, 16, 25, 29 έχουν απόθεμα κάτω από το min_stock.
+-- Products (5 categories x 6). Products 2, 9, 16, 25, 29 have stock below min_stock.
 INSERT INTO products (name, category, price, stock_quantity, min_stock) VALUES
     ('Καφές espresso blend 1kg',           'καφές',             18.50, 140, 40),
     ('Καφές φίλτρου 1kg',                  'καφές',             14.20,  12, 30),
@@ -61,8 +64,8 @@ INSERT INTO products (name, category, price, stock_quantity, min_stock) VALUES
     ('Γάντια νιτριλίου (100 τεμ.)',        'είδη καθαρισμού',    6.20,  14, 40),
     ('Ρολό κουζίνας (κιβώτιο 12)',         'είδη καθαρισμού',   15.40,  80, 25);
 
--- Παραγγελίες: 120, ομοιόμορφα από 1/12/2025 έως 30/11/2026.
--- Περίπου 40% πηγαίνουν στους πελάτες 1-3, οι υπόλοιπες μοιράζονται στους 4-20.
+-- Orders: 120, spread evenly from 2025-12-01 to 2026-11-30.
+-- About 40% go to customers 1-3, the rest are shared among customers 4-20.
 INSERT INTO orders (customer_id, order_date, status)
 SELECT customer_id,
        order_date,
@@ -82,8 +85,8 @@ FROM (
 ) AS x
 ORDER BY g;
 
--- Γραμμές παραγγελιών: 1-5 ανά παραγγελία, διαφορετικά προϊόντα σε κάθε παραγγελία.
--- Οι πελάτες 1-3 αγοράζουν τριπλάσιες ποσότητες.
+-- Order lines: 1-5 per order, with different products in each order.
+-- Customers 1-3 buy triple quantities.
 INSERT INTO order_items (order_id, product_id, quantity, unit_price)
 SELECT o.id,
        p.id,
@@ -94,10 +97,10 @@ CROSS JOIN LATERAL generate_series(1, 1 + (o.id * 7) % 5) AS s
 JOIN products AS p ON p.id = 1 + (o.id * 11 + s * 7) % 30
 ORDER BY o.id, s;
 
--- Τιμολόγια: ένα για κάθε μη ακυρωμένη παραγγελία.
--- amount = καθαρό ποσό από τα order_items, vat_amount = 24% του amount, λήξη 30 μέρες μετά την έκδοση.
--- Απλήρωτα: οι παραγγελίες 62, 68, 75, 81, 88, 93, 96 (ληγμένες πάνω από 30 μέρες)
--- και όσα εκδόθηκαν από 1/11/2026 και μετά.
+-- Invoices: one for each order that is not cancelled.
+-- amount = net amount from order_items, vat_amount = 24% of amount, due 30 days after issue.
+-- Unpaid: orders 62, 68, 75, 81, 88, 93, 96 (overdue by more than 30 days)
+-- and every invoice issued from 2026-11-01 onwards.
 INSERT INTO invoices (order_id, amount, vat_amount, issue_date, due_date, paid)
 SELECT o.id,
        t.net,

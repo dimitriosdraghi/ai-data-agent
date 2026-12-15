@@ -1,4 +1,4 @@
--- Σχήμα βάσης δεδομένων (PostgreSQL)
+-- Database schema (PostgreSQL)
 
 CREATE TABLE customers (
     id          SERIAL PRIMARY KEY,

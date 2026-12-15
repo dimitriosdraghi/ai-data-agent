@@ -9,6 +9,7 @@ import uuid
 import psycopg
 from psycopg.rows import dict_row
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 MAX_ROWS = 200
 STATEMENT_TIMEOUT_MS = 5000
@@ -62,13 +63,13 @@ def _validate_select(sql: str) -> str:
     while body.endswith(";"):
         body = body[:-1].rstrip()
     if not body:
-        raise ValueError("The query is empty.")
+        raise ToolError("The query is empty.")
     if ";" in body:
-        raise ValueError("Only a single statement is allowed.")
+        raise ToolError("Only a single statement is allowed.")
     match = re.match(r"[A-Za-z]+", body)
     keyword = match.group(0).upper() if match else ""
     if keyword not in ("SELECT", "WITH"):
-        raise ValueError(
+        raise ToolError(
             "Only SELECT queries (optionally starting with WITH) are allowed."
         )
     return body
@@ -112,7 +113,7 @@ def describe_table(table_name: str) -> dict:
         )
         columns = cur.fetchall()
         if not columns:
-            raise ValueError(f"Table '{table_name}' was not found in schema public.")
+            raise ToolError(f"Table '{table_name}' was not found in schema public.")
 
         cur.execute(
             """
@@ -179,13 +180,13 @@ def run_query(sql: str) -> dict:
                 cur.execute(limited)
                 rows = cur.fetchall()
         except psycopg.errors.QueryCanceled:
-            raise ValueError(
+            raise ToolError(
                 f"The query exceeded the {STATEMENT_TIMEOUT_MS // 1000} second time limit."
             )
         except psycopg.errors.ReadOnlySqlTransaction:
-            raise ValueError("The query tried to modify data, which is not allowed.")
+            raise ToolError("The query tried to modify data, which is not allowed.")
         except psycopg.Error as exc:
-            raise ValueError(f"Query failed: {exc}")
+            raise ToolError(f"Query failed: {exc}")
         finally:
             conn.rollback()
 
