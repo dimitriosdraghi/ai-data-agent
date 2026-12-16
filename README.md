@@ -30,6 +30,17 @@ This agent does that work. You ask the question the way a manager would ask it. 
 | Ποια τιμολόγια ήταν απλήρωτα και ληγμένα πάνω από 30 μέρες στις 10/12/2026; | Overdue unpaid invoices with customer and amount |
 | Πόσος ήταν ο τζίρος τον Ιούλιο του 2026; | Net revenue for the month, cancelled orders excluded |
 
+## Two ways to use it
+
+The same MCP server works with two apps, without any change in its code:
+
+- **Claude Code**, in the terminal, with the `erp-report-assistant` agent (first demo).
+- **Claude desktop app**, in a normal chat window, for people who don't use a terminal, such as an accountant (demo below).
+
+![Demo: business questions asked in the Claude desktop app and answered from the same database, and a delete request that is refused](docs/demo-desktop.gif)
+
+The checks in the server and the read-only database user protect the data in both.
+
 ## Features
 
 - **Natural language**: questions in Greek or English, answered in the language of the question.
@@ -170,6 +181,32 @@ claude --agent erp-report-assistant
 
 Then ask a question, for example: `Πόσοι πελάτες υπάρχουν;`
 
+### 5. Optional: use it from the Claude desktop app
+
+1. Open `claude_desktop_config.json` from the app settings (**Desktop app > Extensions > Local MCP servers > Edit config**) and close the app completely.
+2. Add the server next to the settings that are already in the file. Replace `<project>` and `CHANGE_ME`:
+
+```json
+"mcpServers": {
+  "erp-data": {
+    "command": "<project>\\.venv\\Scripts\\python.exe",
+    "args": ["<project>\\mcp_server\\server.py"],
+    "env": {
+      "DB_HOST": "localhost",
+      "DB_PORT": "5433",
+      "DB_NAME": "erp_data",
+      "DB_USER": "erp_reader",
+      "DB_PASSWORD": "CHANGE_ME"
+    }
+  }
+}
+```
+
+3. Add the `erp-reports` skill to your Claude account, so the app follows the same business rules.
+4. Open the app again. `erp-data` should be shown as **Running**.
+
+In this file, backslashes in paths are written twice (`C:\\project\\...`).
+
 ## Project structure
 
 ```
@@ -193,16 +230,19 @@ ai-data-agent/
 │   └── server.py                     # MCP server erp-data (read-only)
 ├── docs/
 │   ├── el/                           # Greek copies of the agent and the skill (reading only)
-│   └── demo.gif                      # demo recording
+│   ├── demo.gif                      # demo: Claude Code
+│   └── demo-desktop.gif              # demo: Claude desktop app
 ├── requirements.txt
 └── README.md
 ```
 
 ## How I built it
 
-I designed this project end to end and built it with Claude Code as my AI pair programmer.
+I designed this project end to end.
 
 - **My decisions:** the architecture (agent → skill → MCP server → PostgreSQL), the read-only safety layers, the business rules (net vs. VAT, cancelled orders, ties) and the eval set.
+- **My role in the code:** I set the direction for each part, went through the code, tested it and asked for changes where it fell short. Two examples are the `truncated` flag, which tells the agent when a result is cut off, and the stricter refusal rules after an eval failed.
+- **Database and setup:** I set up the PostgreSQL database and the read-only user `erp_reader` myself, and connected the MCP server to Claude Code and to the Claude desktop app.
 - **Testing:** I checked every agent answer against known-correct SQL results and fixed the issues the evals found, for example a refusal that was not strict enough.
 - **Tools:** the skill was created with skill-creator from [anthropics/skills](https://github.com/anthropics/skills) (not included in this repo). To add it to the project (PowerShell):
 
